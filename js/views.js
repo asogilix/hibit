@@ -1,5 +1,5 @@
 import {
-  COLORS, DAYS, HABIT_LIMIT_MESSAGE, KINDS, MAX_ICON, MAX_NAME, MAX_NOTE, MAX_UNIT, achieved, canAddHabit,
+  COLORS, DAYS, HABIT_LIMIT_MESSAGE, KINDS, MAX_ICON, MAX_NAME, MAX_NOTE, MAX_UNIT, achieved, calendarProgress, canAddHabit,
   carriedPagesOn, clockLabel, dateLabel, monthLabel, monthStart, noteLength, noteOn, pageReading, pagesRead, periodDays,
   progressOn, scheduledOn, summarize, valueLabel, weekday,
 } from './habits.js';
@@ -191,22 +191,51 @@ function periodNav(label, action, name, atLatest) {
   </div>`;
 }
 
+export function calendarDayColors(ratio) {
+  const color = '#4d2936';
+  if (ratio === 0) return { background: '#ffffff', color };
+  if (ratio === 1) return { background: '#bd4971', color: '#ffffff' };
+
+  // 途中の色は、濃い数字でもコントラストが4.5:1以上の範囲で変える。
+  const lightPink = [255, 244, 248];
+  const deepPink = [230, 139, 170];
+  const channels = lightPink.map((light, index) => {
+    const channel = Math.round(light + (deepPink[index] - light) * ratio);
+    return channel.toString(16).padStart(2, '0');
+  });
+  return { background: `#${channels.join('')}`, color };
+}
+
+function calendarProgressLabel({ ratio, planned, completed }, selected) {
+  if (!selected) {
+    if (planned === 0) return `予定なし、${completed}件できた`;
+    return ratio === 1 ? 'ぜんぶできた' : `${planned}件中${completed}件できた`;
+  }
+
+  if (ratio === 0) return 'まだ';
+  if (ratio === 1) return 'できた';
+  const percent = ratio * 100;
+  if (percent < 1) return '目標の1パーセント未満';
+  if (percent > 99) return '目標の99パーセント超';
+  const rounded = Math.round(percent);
+  return rounded % 10 === 0 ? `目標の${rounded / 10}割` : `目標の${rounded}パーセント`;
+}
+
 function calendarDay(state, day, today, selected) {
   const future = day > today;
-  const habits = selected ? [selected] : state.habits;
-  const marks = future ? [] : habits.flatMap(habit => {
-    const value = progressOn(state, habit, day);
-    return value ? [{ habit, done: achieved(habit, value) }] : [];
-  });
-  const finished = marks.filter(mark => mark.done).length;
-  const partial = marks.length - finished;
-  const label = `${dateLabel(day)}${day === today ? '、今日' : ''}${future ? '、これから' : ''}${finished ? `、達成${finished}件` : ''}${partial ? `、途中${partial}件` : ''}`;
-  const dayMark = selected && marks.length ? marks[0].done ? 'marked done' : 'marked partial' : '';
-  return `<button type="button" class="calendar-day ${dayMark} ${day === today ? 'is-today' : ''}" ${selected ? `style="${tint(selected.color)}"` : ''}
-    data-action="open-day" data-day="${day}" aria-label="${label}" ${future ? 'disabled' : ''}>
+  const isToday = day === today;
+  let status = 'これから';
+  let style = '';
+  if (!future) {
+    const progress = calendarProgress(state, day, selected);
+    status = calendarProgressLabel(progress, selected);
+    const { background, color } = calendarDayColors(progress.ratio);
+    style = ` style="--day-fill:${background};--day-text:${color}"`;
+  }
+  const label = `${dateLabel(day)}${isToday ? '、今日' : ''}、${status}`;
+  return `<button type="button" class="calendar-day${isToday ? ' is-today' : ''}"${style}
+    data-action="open-day" data-day="${day}" aria-label="${label}"${future ? ' disabled' : ''}>
     <span>${Number(day.slice(8))}</span>
-    ${!selected && marks.length ? `<span class="day-marks ${marks.length > 5 ? 'many-marks' : ''}" aria-hidden="true">
-      ${marks.map(({ habit, done }) => `<i class="${done ? 'done' : 'partial'}" style="${tint(habit.color)}"></i>`).join('')}</span>` : ''}
   </button>`;
 }
 
@@ -228,7 +257,12 @@ export function renderCalendar(state, today, month, filter) {
         ${days.map(day => calendarDay(state, day, today, selected)).join('')}
       </div>
     </section>
-    <ul class="legend" aria-label="色の意味"><li><i class="legend-done"></i>できた</li><li><i class="legend-partial"></i>途中</li></ul>`;
+    <div class="legend" role="group" aria-label="達成割合の色">
+      <span>0</span>
+      <span class="legend-scale" aria-hidden="true">${[0, 0.17, 0.33, 0.5, 0.67, 0.83, 1].map(ratio =>
+        `<span style="--day-fill:${calendarDayColors(ratio).background}"></span>`).join('')}</span>
+      <span>ぜんぶ</span>
+    </div>`;
 }
 
 function chart(habit, series, period) {

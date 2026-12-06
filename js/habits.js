@@ -194,6 +194,22 @@ export function achieved(habit, value) {
   return value >= habit.target;
 }
 
+export function calendarProgress(state, day, selected) {
+  if (selected) {
+    const value = progressOn(state, selected, day);
+    const ratio = selected.kind === 'check' ? Number(achieved(selected, value)) : Math.min(value / selected.target, 1);
+    return { ratio };
+  }
+
+  let planned = 0;
+  let completed = 0;
+  for (const habit of state.habits) {
+    if (scheduledOn(habit, day)) planned++;
+    if (achieved(habit, progressOn(state, habit, day))) completed++;
+  }
+  return { planned, completed, ratio: Math.min(completed / (planned || 1), 1) };
+}
+
 function habitForDay(state, id, day, today, message) {
   const habit = state.habits.find(item => item.id === id);
   if (!habit || !validDateKey(day) || day > today || day < habit.startDate) {

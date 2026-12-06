@@ -218,13 +218,13 @@ test('同じ日の前の本の分を達成・カレンダー・グラフに足�
   setRecord(state, item.id, changeDay, 106, today);
   startNewBook(state, item, changeDay, 200);
   assert.equal(achieved(item, progressOn(state, item, changeDay)), false);
-  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /marked partial[^>]*data-day="2026-12-06"/);
+  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /data-day="2026-12-06" aria-label="12月6日（日）、目標の6割"/);
 
   setRecord(state, item.id, changeDay, 5, today);
   setRecord(state, item.id, today, 7, today);
   assert.equal(progressOn(state, item, today), 2);
   assert.equal(achieved(item, progressOn(state, item, changeDay)), true);
-  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /marked done[^>]*data-day="2026-12-06"/);
+  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /data-day="2026-12-06" aria-label="12月6日（日）、できた"/);
   assert.match(renderDay(state, changeDay), /前の本 6ページ ＋<\/span>/);
   assert.doesNotMatch(renderToday(state, today), /前の本/);
   const stats = summarize(state, item, periodDays(today, 'week'), today);
@@ -248,7 +248,7 @@ test('ページの達成と途中、グラフの合計は到達ページ番号�
   assert.match(html, /今日 15ページ、目標 10ページ/);
   assert.match(html, /p\.105 → p\.120 まで読んだ/);
   assert.match(html, /のこり 180ページ（全300）/);
-  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /marked partial/);
+  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /data-day="2026-12-06" aria-label="12月6日（日）、目標の5割"/);
   assert.match(renderGraph(state, today, today, 'week'), /<dt>合計<\/dt><dd>20ページ<\/dd>/);
 });
 
@@ -318,7 +318,7 @@ test('メモは記録がない日も保存でき、前後の空白を取り、�
   assert.equal(noteOn(state, item, today), '');
   assert.deepEqual(state.records, {});
   assert.equal(achieved(item, progressOn(state, item, day)), false);
-  assert.doesNotMatch(renderCalendar(state, today, '2026-12-01', item.id), /marked (?:partial|done)/);
+  assert.match(renderCalendar(state, today, '2026-12-01', item.id), /data-day="2026-12-02" aria-label="12月2日（水）、まだ"/);
   assert.throws(() => setNote(state, item.id, '2026-12-06', '未来', today), /メモを書けません/);
   assert.throws(() => setNote(state, item.id, '2026-11-30', '登録前', today), /メモを書けません/);
   assert.throws(() => setNote(state, 'h-unknown', today, '不明', today), /メモを書けません/);
