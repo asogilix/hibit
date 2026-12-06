@@ -1,11 +1,12 @@
 import {
-  COLORS, DAYS, KINDS, MAX_ICON, MAX_NAME, MAX_NOTE, MAX_UNIT, achieved, carriedPagesOn, clockLabel,
-  dateLabel, monthLabel, monthStart, noteLength, noteOn, pageReading, pagesRead, periodDays,
+  COLORS, DAYS, HABIT_LIMIT_MESSAGE, KINDS, MAX_ICON, MAX_NAME, MAX_NOTE, MAX_UNIT, achieved, canAddHabit,
+  carriedPagesOn, clockLabel, dateLabel, monthLabel, monthStart, noteLength, noteOn, pageReading, pagesRead, periodDays,
   progressOn, scheduledOn, summarize, valueLabel, weekday,
 } from './habits.js';
 import { quoteAriaLabel } from './daily-quote.js';
 import { wheelDigits, wheelLabel } from './drum-roll.js';
 
+const plantGround = 'M3 21h18';
 const paths = {
   today: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="m8 12 2.6 2.6L16 9"/>',
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M7.5 3.5v4m9-4v4m-13 3h17m-13 4h1m3 0h1m3 0h1m-9 3h1m3 0h1"/>',
@@ -19,10 +20,13 @@ const paths = {
   up: '<path d="m5.5 14.5 6.5-6.5 6.5 6.5"/>',
   down: '<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>',
   sprout: '<path d="M12 20v-7m0 2c0-6 2-9 8-10 0 6-3 9-8 9m0 2C6 16 4 13 4 8c5 0 8 3 8 8m-5 4h10"/>',
-  seed: '<ellipse cx="12" cy="16.5" rx="3.2" ry="1.8" transform="rotate(-20 12 16.5)"/><path d="M5 21h14"/>',
-  seedling: '<path d="M5 21h14m-7 0v-6m0 2c-3.8 0-5.4-2-5.5-5.2 3.3 0 5.5 2.1 5.5 5.2Zm0-2c0-3.7 2.1-5.7 5.9-6.1-.1 3.7-2.2 6.1-5.9 6.1Z"/>',
-  sapling: '<path d="M5 21h14m-7 0V8m0 0c0-2.6 1.6-4.5 4.7-5.2.1 2.9-1.7 5.2-4.7 5.2Zm0 4C8 12 5.7 10 5.5 6.5 9.3 6.7 12 8.8 12 12Zm0 5c0-2.9 2.4-5 6.7-5.2C18.5 15 16 17 12 17Z"/>',
-  flower: '<path d="M12 3.9c1.4-2.8 5.4-1.5 4.7 1.6 3.1.2 3.4 4.4.4 5.1.3 3-3.7 4.1-5.1 1.6-1.4 2.5-5.4 1.4-5.1-1.6-3-.7-2.7-4.9.4-5.1-.7-3.1 3.3-4.4 4.7-1.6Z"/><circle cx="12" cy="8" r="1.1"/><path d="M5 21h14m-7 0v-8m0 6c-3.4 0-5.1-1.5-5.6-4.2 3.5 0 5.6 1.8 5.6 4.2Z"/>',
+  seed: `<path d="${plantGround}M4 21c1.1-2.8 2.5-4.5 4.5-5.2 2.6.4 5.7-.4 7.9-2.3 2 .9 3.1 3.5 3.6 7.5M8.5 15.8C7.8 11.3 12.2 6.6 17.5 8c.9 1.8.6 3.8-1.1 5.5"/>`,
+  seedling: `<path d="${plantGround}M12 21v-6m0 2c-3.8 0-5.4-2-5.5-5.2 3.3 0 5.5 2.1 5.5 5.2Zm0-2c0-3.7 2.1-5.7 5.9-6.1-.1 3.7-2.2 6.1-5.9 6.1Z"/>`,
+  sapling: `<path d="${plantGround}M12 21V8m0 0c0-2.6 1.6-4.5 4.7-5.2.1 2.9-1.7 5.2-4.7 5.2Zm0 4C8 12 5.7 10 5.5 6.5 9.3 6.7 12 8.8 12 12Zm0 5c0-2.9 2.4-5 6.7-5.2C18.5 15 16 17 12 17Z"/>`,
+  bud: `<path d="${plantGround}M12 21v-9m0 0c-3.5 0-4.8-2.5-3.5-5.3L12 2.5l3.5 4.2C16.8 9.5 15.5 12 12 12Zm0 7c-3.4 0-5.2-1.7-5.8-4.7 3.5.2 5.8 2 5.8 4.7Z"/>`,
+  flower: `<path d="M12 3.9c1.4-2.8 5.4-1.5 4.7 1.6 3.1.2 3.4 4.4.4 5.1.3 3-3.7 4.1-5.1 1.6-1.4 2.5-5.4 1.4-5.1-1.6-3-.7-2.7-4.9.4-5.1-.7-3.1 3.3-4.4 4.7-1.6Z"/><circle cx="12" cy="8" r="1.1"/><path d="${plantGround}M12 21v-8m0 6c-3.4 0-5.1-1.5-5.6-4.2 3.5 0 5.6 1.8 5.6 4.2Z"/>`,
+  tree: `<path d="${plantGround}M12 21v-6M8 15a4 4 0 0 1-1.1-7.8 5.3 5.3 0 0 1 10.2 0A4 4 0 0 1 16 15Z"/>`,
+  forest: `<path d="${plantGround}M4.5 9l-3 7.5h6L4.5 9Zm0 7.5V21M12 2.5 8.5 13h7L12 2.5ZM12 13v8m7.5-12-3 7.5h6l-3-7.5Zm0 7.5V21"/>`,
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
@@ -32,12 +36,10 @@ const paths = {
 
 const tabs = { today: '今日', calendar: 'カレンダー', graph: 'グラフ', settings: 'せってい' };
 const emoji = ['🌱', '📚', '✏️', '📖', '⚖️', '☕', '💧', '🧘', '🚶', '🎧', '🌙', '⭐'];
-const plantIcons = ['seed', 'seedling', 'sapling', 'flower'];
+const plantIcons = ['seed', 'seedling', 'sapling', 'bud', 'flower', 'tree', 'forest'];
 
-export function plantStage(done, count) {
-  if (done === 0) return 0;
-  if (done === count) return 3;
-  return done * 2 < count ? 1 : 2;
+export function plantStage(done) {
+  return Math.min(done, plantIcons.length - 1);
 }
 
 export function safe(value) {
@@ -116,7 +118,7 @@ export function previousBookLabel(pages) {
   return pages ? `（前の本 ${pages}ページ）` : '';
 }
 
-function habitCard(state, habit, day, { dayLabel = '今日', showSchedule = false } = {}) {
+function habitCard(state, habit, day, { dayLabel = '今日', showSchedule = false, showEdit = false } = {}) {
   const reading = habit.kind === 'page' ? pageReading(state, habit, day) : null;
   const carriedPages = carriedPagesOn(reading?.book, day);
   const value = reading ? carriedPages + pagesRead(reading.from, reading.to) : progressOn(state, habit, day);
@@ -128,6 +130,7 @@ function habitCard(state, habit, day, { dayLabel = '今日', showSchedule = fals
   const note = noteOn(state, habit, day);
   const noteRow = `<div class="card-note">
     ${note ? `<p class="note-preview">${safe(note)}</p>` : ''}
+    ${showEdit ? `<button type="button" class="edit-button" data-action="edit" data-id="${habit.id}" aria-label="${name}を編集"><span>編集</span></button>` : ''}
     <button type="button" class="note-button ${note ? 'has-note' : ''}" data-action="note" ${attrs} aria-label="${name}のメモ${note ? 'を編集' : 'を書く'}"><span>メモ</span></button>
   </div>`;
   if (habit.kind === 'check') {
@@ -163,16 +166,17 @@ export function renderToday(state, today, quote) {
   const planned = state.habits.filter(habit => scheduledOn(habit, today));
   const done = planned.filter(habit => achieved(habit, progressOn(state, habit, today))).length;
   const count = planned.length;
-  const stage = plantStage(done, count);
+  const stage = plantStage(done);
   const plant = plantIcons[stage];
-  const all = plant === 'flower';
+  const all = count > 0 && done === count;
   return `${heading(dateLabel(today))}
     <section class="today-summary" aria-label="今日の達成">
       <div class="summary-copy"><p>今日の達成</p><strong class="summary-count">${done}<span> ／ ${count}</span></strong>${all ? '<p class="all-message">ぜんぶできた！</p>' : ''}</div>
       <div class="summary-ring" aria-hidden="true" data-plant-stage="${stage}" style="--progress-angle:${count ? 360 * done / count : 0}deg"><span>${icon(plant)}</span></div>
     </section>
     ${state.habits.length ? `<section class="habit-list" aria-label="今日の習慣">
-      ${count ? planned.map(habit => habitCard(state, habit, today)).join('') : empty('今日の予定はありません。')}
+      ${count ? planned.map(habit => habitCard(state, habit, today, { showEdit: true })).join('') : empty('今日の予定はありません。')}
+      ${canAddHabit(state) ? `<button type="button" class="button secondary today-add" data-action="add">${icon('plus')}習慣を追加</button>` : ''}
     </section>` : empty('まずは、続けたい習慣をひとつ。', true)}
     ${quote && state.settings.showQuotes !== false ? `<button type="button" class="daily-quote" data-action="quote" aria-label="${safe(quoteAriaLabel(quote))}">
       <span>「${safe(quote.text)}」</span><span class="quote-person">— ${safe(quote.person)}</span>
@@ -286,9 +290,11 @@ function settingsRow(shape, title, action, detail = '') {
 
 export function renderSettings(state, managing) {
   if (managing) {
+    const atLimit = !canAddHabit(state);
     return `<button type="button" class="back-link" data-action="settings-home">${icon('left')}せってい</button>
       ${heading('習慣の管理')}
-      <button type="button" class="button primary full" data-action="add">${icon('plus')}習慣を追加</button>
+      <button type="button" class="button primary full manage-add" data-action="add"${atLimit ? ' disabled aria-describedby="habit-limit"' : ''}>${icon('plus')}習慣を追加</button>
+      ${atLimit ? `<p class="manage-limit" id="habit-limit">${HABIT_LIMIT_MESSAGE}</p>` : ''}
       ${state.habits.length ? `<ol class="manage-list habit-list">${state.habits.map((habit, index) => `<li class="manage-row panel" style="${tint(habit.color)}">
         <button type="button" class="manage-edit" data-action="edit" data-id="${habit.id}" aria-label="${safe(habit.name)}を編集">
           ${habitIcon(habit)}<span class="habit-copy"><strong>${safe(habit.name)}</strong><small>${KINDS[habit.kind]}</small></span>${icon('edit')}

@@ -13,6 +13,8 @@ export const COLORS = {
   sand: { name: 'きなこ', pale: '#f3ece4', fill: '#dbc3a9', strong: '#75563a' },
 };
 export const LIMITS = { check: 1, time: 999 * 60 + 59, count: 999999, page: 9999 };
+export const MAX_HABITS = 6;
+export const HABIT_LIMIT_MESSAGE = `習慣は${MAX_HABITS}つまでです。`;
 export const MAX_NAME = 40;
 export const MAX_UNIT = 12;
 export const MAX_ICON = 24;
@@ -93,6 +95,10 @@ export function clockLabel(minutes) {
 
 export function emptyState() {
   return { version: VERSION, settings: { cutoff: DEFAULT_CUTOFF, showQuotes: true }, habits: [], records: {}, notes: {} };
+}
+
+export function canAddHabit(state) {
+  return state.habits.length < MAX_HABITS;
 }
 
 export function valueOn(state, habit, day) {

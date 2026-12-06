@@ -1,6 +1,6 @@
 import {
-  AppError, LIMITS, MAX_ICON, MAX_NAME, MAX_UNIT, achieved, addDays, addMonths, bookOn, carriedPagesOn,
-  decodeBackup, emptyState, encodeBackup, logicalDay, makeBook, monthStart, noteOn, pageReading, pagesRead,
+  AppError, HABIT_LIMIT_MESSAGE, LIMITS, MAX_ICON, MAX_NAME, MAX_UNIT, achieved, addDays, addMonths, bookOn,
+  canAddHabit, carriedPagesOn, decodeBackup, emptyState, encodeBackup, logicalDay, makeBook, monthStart, noteOn, pageReading, pagesRead,
   periodDays, progressOn, removeHabit, removeRecords, setBookTotal, setNote, setRecord, startNewBook, valueLabel, valueOn,
 } from './habits.js';
 import { dailyQuote } from './daily-quote.js';
@@ -149,7 +149,12 @@ function changePage(next, manage = false) {
 function showSheet(next, html, opener, resetFocus = true) {
   modal = next;
   if (!sheet.open) {
-    modalOpener = keyOf(opener ?? document.activeElement);
+    const element = opener ?? document.activeElement;
+    const key = keyOf(element);
+    modalOpener = { key };
+    if (tab === 'today' && key?.action === 'edit') {
+      modalOpener.editIndex = [...screen.querySelectorAll('[data-action="edit"]')].indexOf(element);
+    }
     sheet.innerHTML = html;
     sheet.showModal();
   } else {
@@ -163,10 +168,20 @@ function showSheet(next, html, opener, resetFocus = true) {
 
 function closeSheet() {
   if (!sheet.open) return;
+  const { key, editIndex } = modalOpener;
   modal = null;
-  sheet.close();
-  if (!restoreFocus(screen, modalOpener)) screen.focus({ preventScroll: true });
   modalOpener = null;
+  sheet.close();
+  if (restoreFocus(screen, key)) return;
+  if (editIndex >= 0) {
+    const edits = screen.querySelectorAll('[data-action="edit"]');
+    const fallback = edits[Math.min(editIndex, edits.length - 1)] ?? screen.querySelector('[data-action="add"]');
+    if (fallback) {
+      fallback.focus();
+      return;
+    }
+  }
+  screen.focus({ preventScroll: true });
 }
 
 function openDay(day, opener) {
@@ -269,7 +284,10 @@ function readHabit(fields) {
   if (kind === 'count' && (!unit || unit.length > MAX_UNIT)) throw new AppError(`単位を1〜${MAX_UNIT}文字で入力してください。`);
   const days = fields.getAll('days').map(Number);
   if (!days.length) throw new AppError('やる曜日をひとつ以上選んでください。');
-  return { name, icon, kind, target, unit, days, color: fields.get('color') };
+  return {
+    data: { name, icon, kind, target, unit, days, color: fields.get('color') },
+    totalPages: kind === 'page' ? readBookTotal(fields) : null,
+  };
 }
 
 function newId() {
@@ -291,11 +309,12 @@ function hasRecords(state, habit) {
 }
 
 async function saveHabit(fields) {
-  const data = readHabit(fields);
   const { id, kind, book } = modal;
-  const totalPages = data.kind === 'page' ? readBookTotal(fields) : null;
+  const edit = id ? readHabit(fields) : null;
   const save = async (allowReset = false) => {
     await commit(next => {
+      if (!id && !canAddHabit(next)) throw new AppError(HABIT_LIMIT_MESSAGE);
+      const { data, totalPages } = edit ?? readHabit(fields);
       const day = logicalDay(new Date(), next.settings.cutoff);
       if (!id) {
         const habit = { id: newId(), startDate: day, ...data };
@@ -323,7 +342,7 @@ async function saveHabit(fields) {
     closeSheet();
     flash(id ? '習慣を保存しました。' : '習慣を追加しました。');
   };
-  if (id && kind !== data.kind && hasRecords(state, findHabit(state, id))) {
+  if (edit && kind !== edit.data.kind && hasRecords(state, findHabit(state, id))) {
     ask('記録のしかたを変えますか？', 'この習慣の今までの記録が消えます。', '変える', () => save(true), { danger: true });
   } else await save();
 }
@@ -587,7 +606,14 @@ const actions = {
   tab: button => changePage(button.dataset.tab),
   manage: () => changePage('settings', true),
   'settings-home': () => changePage('settings'),
-  add: button => showSheet({ type: 'habit' }, renderHabitForm(), button),
+  add: button => {
+    loadStored();
+    if (!canAddHabit(state)) {
+      renderScreen();
+      throw new AppError(HABIT_LIMIT_MESSAGE);
+    }
+    showSheet({ type: 'habit' }, renderHabitForm(), button);
+  },
   edit: button => {
     const habit = findHabit(state, button.dataset.id);
     const book = habit.kind === 'page' ? currentBook(habit, today) : null;

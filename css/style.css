@@ -88,7 +88,7 @@ svg { display: block; width: 22px; height: 22px; flex: 0 0 auto; }
   background: conic-gradient(var(--paper) var(--progress-angle), #fff5 0);
 }
 .summary-ring span { display: grid; width: 59px; aspect-ratio: 1; border-radius: 50%; place-items: center; color: var(--strawberry); background: var(--milk); }
-.summary-ring svg { width: 28px; height: 28px; transform-origin: 50% 82%; }
+.summary-ring svg { width: 36px; height: 36px; transform-origin: 50% 82%; }
 
 .empty { display: grid; justify-items: center; gap: 13px; padding: 20px 12px 24px; text-align: center; }
 .empty p { color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
@@ -131,6 +131,7 @@ svg { display: block; width: 22px; height: 22px; flex: 0 0 auto; }
 .icon-button svg { width: 20px; height: 20px; }
 
 .habit-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.today-add { justify-self: center; box-shadow: none; }
 .habit-card {
   min-width: 0;
   border: 1px solid var(--line);
@@ -210,8 +211,8 @@ svg { display: block; width: 22px; height: 22px; flex: 0 0 auto; }
 .check-card .card-note { padding: 0 11px 2px; }
 .measure-card .card-note { margin: 2px 0 -6px; }
 .note-preview { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
-.note-button { display: grid; flex: 0 0 auto; min-width: 44px; place-items: center; padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
-.note-button span { padding: 3px 8px; border-radius: 14px; white-space: nowrap; }
+:is(.note-button, .edit-button) { display: grid; flex: 0 0 auto; min-width: 44px; place-items: center; padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
+:is(.note-button, .edit-button) span { padding: 3px 8px; border-radius: 14px; white-space: nowrap; }
 .note-button.has-note { color: var(--strawberry); }
 .note-button.has-note span { background: var(--pink); }
 .progress { display: block; height: 7px; overflow: hidden; border-radius: 10px; background: var(--habit-pale); }
@@ -334,6 +335,8 @@ select, .form input:not([type="checkbox"], [type="radio"]), .note-field textarea
 .back-link { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 0; background: transparent; color: var(--strawberry); border: 0; font-weight: 700; }
 .back-link svg { width: 16px; height: 16px; }
 .back-link + .page-heading { margin-top: 2px; }
+.manage-add:disabled { opacity: 1; border-color: var(--rose-line); background: var(--milk); color: var(--muted); box-shadow: none; }
+.manage-limit { margin-top: 6px; color: var(--muted); font-size: 14px; }
 .manage-list { margin: 10px 0 0; padding: 0; list-style: none; }
 .manage-row { display: flex; min-width: 0; align-items: center; gap: 4px; padding: 5px; }
 .manage-edit { display: flex; min-width: 44px; flex: 1 1 0; align-items: center; gap: 6px; min-height: 54px; padding: 4px; border: 0; border-radius: 14px; background: transparent; }

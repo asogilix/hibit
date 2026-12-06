@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { decodeBackup, emptyState, encodeBackup } from '../js/habits.js';
+
+function eventTarget(properties = {}) {
+  const listeners = new Map();
+  return {
+    ...properties,
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    emit: (type, event) => listeners.get(type)(event),
+  };
+}
+
+test('追加画面を開いたあとに6件になると保存を止め、5件なら追加できる', async t => {
+  const state = emptyState();
+  for (let index = 1; index <= 6; index += 1) {
+    state.habits.push({
+      id: `h-${String(index).padStart(32, '0')}`, name: `習慣${index}`, icon: '',
+      kind: 'check', color: 'pink', target: 1, unit: '', days: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01',
+    });
+  }
+  const six = encodeBackup(state);
+  state.habits.pop();
+  const five = encodeBackup(state);
+  let stored = five;
+
+  const notice = { textContent: '' };
+  const formError = { hidden: true, textContent: '' };
+  const title = { focus() {} };
+  const sheet = eventTarget({
+    open: false,
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    querySelector: selector => ({ '#sheet-title': title, '.form-error': formError })[selector],
+  });
+  const screen = { focus() {}, querySelectorAll: () => [] };
+  const elements = { '#screen': screen, '#tabs': {}, '#sheet': sheet, '#backup-file': eventTarget(), '#notice': notice };
+  const document = eventTarget({ querySelector: selector => elements[selector] });
+  const localStorage = {
+    getItem: () => stored,
+    setItem: t.mock.fn((key, value) => { stored = value; }),
+  };
+  const fields = new FormData();
+  for (const [name, value] of Object.entries({ name: '毎日歩く', icon: '', kind: 'check', color: 'pink', days: '0' })) {
+    fields.set(name, value);
+  }
+  for (const [name, value] of Object.entries({
+    document, localStorage, window: eventTarget(),
+    navigator: { locks: { request: async (key, save) => save() } },
+    FormData: function () { return fields; },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else delete globalThis[name];
+    });
+  }
+  t.mock.method(globalThis, 'setInterval', () => {});
+  t.mock.method(globalThis, 'setTimeout', () => {});
+  await import('../js/app.js');
+
+  const click = (action, data = {}) => document.emit('click', { target: { closest: () => ({ dataset: { action, ...data } }) } });
+  const button = { disabled: false };
+  const form = { id: 'habit-form', querySelector: selector => selector === '.form-error' ? formError : button };
+  const submit = () => sheet.emit('submit', { preventDefault() {}, target: form });
+
+  await click('add');
+  assert.equal(sheet.open, true);
+  assert.match(sheet.innerHTML, /<h2[^>]*>習慣を追加<\/h2>/);
+  stored = six;
+  await submit();
+  assert.equal(localStorage.setItem.mock.callCount(), 0);
+  assert.equal(stored, six);
+  assert.equal(sheet.open, true);
+  assert.equal(formError.hidden, false);
+  assert.equal(formError.textContent, '習慣は6つまでです。');
+  fields.set('name', '');
+  await submit();
+  assert.equal(formError.textContent, '習慣は6つまでです。');
+
+  await click('close');
+  await click('add');
+  assert.equal(sheet.open, false);
+  assert.equal(notice.textContent, '習慣は6つまでです。');
+  assert.doesNotMatch(screen.innerHTML, /data-action="add"/);
+
+  stored = five;
+  fields.set('name', '毎日歩く');
+  await click('add');
+  await submit();
+  assert.equal(localStorage.setItem.mock.callCount(), 1);
+  const saved = decodeBackup(stored);
+  assert.equal(saved.habits.length, 6);
+  assert.equal(saved.habits[5].name, '毎日歩く');
+  assert.equal(sheet.open, false);
+
+  await click('edit', { id: saved.habits[5].id });
+  fields.set('name', '散歩する');
+  await submit();
+  assert.equal(localStorage.setItem.mock.callCount(), 2);
+  assert.equal(decodeBackup(stored).habits[5].name, '散歩する');
+});

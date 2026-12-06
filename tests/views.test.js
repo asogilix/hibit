@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyState, makeBook, setRecord } from '../js/habits.js';
-import { icon, plantStage, recordCardText, renderDay, renderToday } from '../js/views.js';
+import { icon, plantStage, recordCardText, renderDay, renderSettings, renderToday } from '../js/views.js';
 
 const today = '2026-12-06';
 const yesterday = '2026-12-05';
@@ -98,6 +98,29 @@ test('カレンダーで開いた過去のカードは「この日」、今日�
   assert.match(renderDay(state, today, today), /<span class="amount-part">今日<\/span>/);
 });
 
+test('今日の4種類のカードはメモの左に編集を出し、カレンダーの日のカードには出さない', () => {
+  const state = emptyState();
+  state.habits.push(
+    habit('check', { name: '散歩' }),
+    habit('time', { name: '勉強', kind: 'time', target: 30 }),
+    habit('count', { name: '練習', kind: 'count', unit: '回', target: 10 }),
+    habit('page', { ...book, books: [makeBook(yesterday, 300)] }),
+  );
+  const html = renderToday(state, today);
+  const rows = [...html.matchAll(/<div class="card-note">([\s\S]*?)<\/div>/g)];
+  assert.equal(rows.length, state.habits.length);
+  for (const [index, { id, name }] of state.habits.entries()) {
+    assert.match(rows[index][1], new RegExp(
+      `<button[^>]*data-action="edit" data-id="${id}" aria-label="${name}を編集"><span>編集</span></button>\\s*<button[^>]*data-action="note" data-id="${id}"`,
+    ));
+  }
+  for (const day of [today, yesterday]) {
+    const dayHtml = renderDay(state, day, today);
+    assert.equal([...dayHtml.matchAll(/data-action="note"/g)].length, state.habits.length);
+    assert.doesNotMatch(dayHtml, /data-action="edit"/);
+  }
+});
+
 test('長い回数の単位は数値と同じかたまりに入れて文字をエスケープする', () => {
   const item = habit('回数', { name: '練習', kind: 'count', unit: '繰り返し練習の回数&回', target: 999999 });
   const state = emptyState();
@@ -132,13 +155,12 @@ test('今日とカレンダーの日のカードは達成にかかわらずも�
   assert.deepEqual(state.habits.map(item => item.color), ['mint', 'blue', 'teal', 'lavender']);
 });
 
-for (const [done, count, stage, label] of [
-  [0, 0, 0, 'たね'], [0, 4, 0, 'たね'], [1, 4, 1, 'ふたば'],
-  [2, 4, 2, 'わかば'], [3, 4, 2, 'わかば'], [4, 4, 3, '花'],
-  [1, 1, 3, '花'], [0, 1, 0, 'たね'],
+for (const [done, stage, label] of [
+  [0, 0, 'たね'], [1, 1, 'ふたば'], [2, 2, 'わかば'], [3, 3, 'つぼみ'],
+  [4, 4, '花'], [5, 5, '木'], [6, 6, '森'], [7, 6, '森'], [10, 6, '森'],
 ]) {
-  test(`今日の達成が${done}件／${count}件なら${label}`, () => {
-    assert.equal(plantStage(done, count), stage);
+  test(`今日の達成が${done}件なら${label}`, () => {
+    assert.equal(plantStage(done), stage);
   });
 }
 
@@ -149,11 +171,77 @@ test('今日の達成の輪は予定と達成件数に応じた植物を飾り�
   state.habits.push(habit('予定外', { days: [1] }));
   setRecord(state, '予定外', today, 1, today);
   for (const [done, stage, plant] of [
-    [0, 0, 'seed'], [1, 1, 'seedling'], [2, 2, 'sapling'], [3, 2, 'sapling'], [4, 3, 'flower'],
+    [0, 0, 'seed'], [1, 1, 'seedling'], [2, 2, 'sapling'], [3, 3, 'bud'], [4, 4, 'flower'],
   ]) {
     if (done) setRecord(state, `予定${done}`, today, 1, today);
     const html = renderToday(state, today);
     assert.ok(html.includes(`class="summary-ring" aria-hidden="true" data-plant-stage="${stage}" style="--progress-angle:${90 * done}deg"><span>${icon(plant)}`));
     assert.equal(html.includes('ぜんぶできた！'), done === 4);
+  }
+});
+
+test('予定が1つで達成すると、輪はふたばでぜんぶできたと表示する', () => {
+  const state = emptyState();
+  state.habits.push(habit('予定'));
+  setRecord(state, '予定', today, 1, today);
+  const html = renderToday(state, today);
+  assert.ok(html.includes(`data-plant-stage="1" style="--progress-angle:360deg"><span>${icon('seedling')}`));
+  assert.match(html, /ぜんぶできた！/);
+});
+
+test('花・木・森は、すべての予定の達成を待たずに表示する', () => {
+  const state = emptyState();
+  state.habits.push(...Array.from({ length: 7 }, (_, index) => habit(`予定${index + 1}`)));
+  for (const done of [1, 2, 3]) setRecord(state, `予定${done}`, today, 1, today);
+  for (const [done, stage, plant] of [[4, 4, 'flower'], [5, 5, 'tree'], [6, 6, 'forest'], [7, 6, 'forest']]) {
+    setRecord(state, `予定${done}`, today, 1, today);
+    const html = renderToday(state, today);
+    assert.ok(html.includes(`data-plant-stage="${stage}" style="--progress-angle:${360 * done / 7}deg"><span>${icon(plant)}`));
+    assert.equal(html.includes('ぜんぶできた！'), done === 7);
+  }
+});
+
+test('今日のカードと格言の間の追加ボタンは、登録数が1〜5件なら出る', () => {
+  const state = emptyState();
+  const quote = { text: '一歩ずつ進む。', person: '見本の人' };
+  const add = /class="button secondary today-add" data-action="add"/;
+  const empty = renderToday(state, today, quote);
+  assert.doesNotMatch(empty, add);
+  assert.match(empty, /まずは、続けたい習慣をひとつ。<\/p>\s*<button[^>]*data-action="add"/);
+  for (let count = 1; count <= 6; count += 1) {
+    state.habits.push(habit(`習慣${count}`, count === 1 ? {} : { days: [1] }));
+    const html = renderToday(state, today, quote);
+    assert.equal((html.match(/<article class="habit-card/g) ?? []).length, 1);
+    if (count < 6) {
+      assert.match(html, add);
+      assert.match(html, /<\/article>\s*<button[^>]*class="button secondary today-add"[^>]*>[\s\S]*?<\/button>\s*<\/section>\s*<button[^>]*class="daily-quote"/);
+    } else assert.doesNotMatch(html, /data-action="add"/);
+  }
+});
+
+test('今日の予定がなくても5件以下なら追加でき、完了メッセージは出ない', () => {
+  const state = emptyState();
+  state.habits.push(habit('予定外', { days: [1] }));
+  setRecord(state, '予定外', today, 1, today);
+  const html = renderToday(state, today);
+  assert.match(html, /data-plant-stage="0" style="--progress-angle:0deg"/);
+  assert.match(html, /今日の予定はありません。/);
+  assert.match(html, /class="button secondary today-add" data-action="add"/);
+  assert.doesNotMatch(html, /ぜんぶできた！/);
+});
+
+test('習慣の管理は6件以上で追加を無効にし、編集ボタンは使える', () => {
+  const state = emptyState();
+  for (let index = 1; index <= 7; index += 1) {
+    state.habits.push(habit(`習慣${index}`));
+    const html = renderSettings(state, true);
+    assert.match(html, new RegExp(`data-action="edit" data-id="習慣${index}"`));
+    if (index >= 6) {
+      assert.match(html, /data-action="add" disabled aria-describedby="habit-limit"/);
+      assert.match(html, /id="habit-limit">習慣は6つまでです。/);
+    } else {
+      assert.match(html, /data-action="add">/);
+      assert.doesNotMatch(html, /習慣は6つまでです。/);
+    }
   }
 });

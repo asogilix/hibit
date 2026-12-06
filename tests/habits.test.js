@@ -127,6 +127,23 @@ test('バックアップの版と、不正な設定や記録を読みこみ時�
   assert.throws(() => decodeBackup(encodeBackup({ ...state, habits: [habit('check', { kind: ['check'] })] })), /読みこめません/);
 });
 
+test('7件の習慣が入ったバックアップを読みこみ、7件目も引き続き記録できる', () => {
+  const state = emptyState();
+  for (let index = 1; index <= 7; index += 1) {
+    state.habits.push(habit('check', { id: `h-${String(index).padStart(32, '0')}`, name: `習慣${index}` }));
+  }
+  const today = '2026-12-05';
+  const seventh = state.habits[6];
+  setRecord(state, seventh.id, today, 1, today);
+  setNote(state, seventh.id, today, 'いつものメモ', today);
+  const restored = decodeBackup(encodeBackup(state));
+  assert.deepEqual(restored, state);
+  assert.match(renderToday(restored, today), /習慣7を取り消す/);
+  assert.doesNotMatch(renderToday(restored, today), /data-action="add"/);
+  setRecord(restored, seventh.id, today, 0, today);
+  assert.match(renderToday(restored, today), /習慣7を完了にする/);
+});
+
 test('ページは同じ本の直近の記録との差を数え、記録のない日や読み返した日は0になる', () => {
   const state = emptyState();
   const item = habit('page');
