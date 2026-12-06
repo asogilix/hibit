@@ -285,7 +285,7 @@ function readHabit(fields) {
   const days = fields.getAll('days').map(Number);
   if (!days.length) throw new AppError('やる曜日をひとつ以上選んでください。');
   return {
-    data: { name, icon, kind, target, unit, days, color: fields.get('color') },
+    data: { name, icon, kind, target, unit, days },
     totalPages: kind === 'page' ? readBookTotal(fields) : null,
   };
 }
@@ -317,7 +317,7 @@ async function saveHabit(fields) {
       const { data, totalPages } = edit ?? readHabit(fields);
       const day = logicalDay(new Date(), next.settings.cutoff);
       if (!id) {
-        const habit = { id: newId(), startDate: day, ...data };
+        const habit = { id: newId(), startDate: day, color: 'pink', ...data };
         if (data.kind === 'page') habit.books = [makeBook(day, totalPages)];
         next.habits.push(habit);
         return;

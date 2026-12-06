@@ -268,6 +268,19 @@ test('旧版のチェック・時間・回数を読みこみ、記録を表示�
   assert.doesNotThrow(() => renderGraph(state, today, today, 'week'));
 });
 
+test('版1〜3のバックアップから以前の8色をそのまま読みこめる', () => {
+  const colors = ['pink', 'peach', 'lemon', 'mint', 'teal', 'blue', 'lavender', 'sand'];
+  const habits = colors.map((color, index) => habit('check', {
+    id: `h-${String(index + 1).padStart(32, '0')}`, color,
+  }));
+  for (const version of [1, 2, 3]) {
+    const backup = JSON.stringify({ version, settings: { cutoff: 240 }, habits, records: {} });
+    const restored = decodeBackup(backup);
+    assert.equal(restored.version, 3);
+    assert.deepEqual(restored.habits, habits);
+  }
+});
+
 test('本の履歴とその日に読んだ分、メモ、格言の設定をバックアップで往復できる', () => {
   const state = emptyState();
   const item = habit('page');
@@ -395,7 +408,8 @@ test('今日とカレンダーの全種類のカードに別々のメモボタ�
   assert.doesNotMatch(renderNote(check, today, ''), /メモを消す/);
 });
 
-test('習慣の新規追加はもも色を選び、編集ではその習慣の色を選ぶ', () => {
-  assert.match(renderHabitForm(), /name="color" value="pink" aria-label="もも" checked/);
-  assert.match(renderHabitForm(habit('check')), /name="color" value="mint" aria-label="わかば" checked/);
+test('習慣の追加・編集画面に色の欄がない', () => {
+  for (const html of [renderHabitForm(), renderHabitForm(habit('check'))]) {
+    assert.doesNotMatch(html, /name="color"|<legend>色<\/legend>/);
+  }
 });

@@ -383,7 +383,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .optional { color: var(--muted); font-size: 13px; font-weight: 500; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { margin: 0 0 4px; padding: 0; font-weight: 700; }
-.color-grid, .weekday-grid, .emoji-grid, .kind-grid { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 5px; }
+.weekday-grid, .emoji-grid, .kind-grid { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 5px; }
 .kind-grid { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
 .emoji-grid { gap: 3px; margin-top: -7px; }
 .emoji-grid button { min-width: 44px; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--milk); font-size: 19px; }
@@ -392,10 +392,6 @@ legend { margin: 0 0 4px; padding: 0; font-weight: 700; }
 .choice span { display: grid; place-items: center; border-radius: inherit; border: 1px solid var(--line); background: var(--milk); font-weight: 700; font-size: 14px; pointer-events: none; }
 .choice input:focus-visible + span { outline: 2px solid var(--strawberry); outline-offset: 1px; }
 .choice input:checked + span { border-color: var(--strawberry); background: var(--pink); color: var(--strawberry); }
-.color-choice span, .color-choice input:checked + span { border-color: var(--habit-fill); background: var(--habit-pale); color: var(--habit-strong); }
-.color-choice input:checked + span { box-shadow: inset 0 0 0 1px var(--habit-strong); }
-.color-choice svg { visibility: hidden; width: 18px; height: 18px; }
-.color-choice input:checked + span svg { visibility: visible; }
 .habit-options { min-width: 0; border: 1px solid var(--rose-line); border-radius: 23px; background: var(--milk); }
 .habit-options summary { display: flex; min-height: 44px; align-items: center; gap: 6px; padding: 5px 10px; border-radius: inherit; color: var(--strawberry); font-size: 14px; font-weight: 700; cursor: pointer; }
 .habit-options summary::-webkit-details-marker { display: none; }

@@ -305,7 +305,7 @@ export function renderGraph(state, today, anchor, period) {
     <section class="habit-list" aria-label="習慣ごとの集計">
       ${state.habits.length ? state.habits.map(habit => {
         const stats = summarize(state, habit, days, today);
-        return `<article class="graph-card panel" style="${tint(habit.color)}">
+        return `<article class="graph-card panel" style="${tint('pink')}">
           <div class="habit-top">${habitIcon(habit)}<h2 class="habit-copy">${safe(habit.name)}</h2></div>
           <dl class="stats"><div><dt>達成率</dt><dd>${stats.rate === null ? '—' : `${stats.rate}％`}</dd>
             <span>${stats.planned ? `${stats.completed}／${stats.planned}日` : '予定なし'}</span></div>
@@ -329,7 +329,7 @@ export function renderSettings(state, managing) {
       ${heading('習慣の管理')}
       <button type="button" class="button primary full manage-add" data-action="add"${atLimit ? ' disabled aria-describedby="habit-limit"' : ''}>${icon('plus')}習慣を追加</button>
       ${atLimit ? `<p class="manage-limit" id="habit-limit">${HABIT_LIMIT_MESSAGE}</p>` : ''}
-      ${state.habits.length ? `<ol class="manage-list habit-list">${state.habits.map((habit, index) => `<li class="manage-row panel" style="${tint(habit.color)}">
+      ${state.habits.length ? `<ol class="manage-list habit-list">${state.habits.map((habit, index) => `<li class="manage-row panel" style="${tint('pink')}">
         <button type="button" class="manage-edit" data-action="edit" data-id="${habit.id}" aria-label="${safe(habit.name)}を編集">
           ${habitIcon(habit)}<span class="habit-copy"><strong>${safe(habit.name)}</strong><small>${KINDS[habit.kind]}</small></span>${icon('edit')}
         </button>
@@ -374,8 +374,6 @@ export function renderHabitForm(habit, book) {
   return `${sheetHeader(habit ? '習慣を編集' : '習慣を追加')}
     <form id="habit-form" class="form" novalidate>
       <label class="field">名前<input name="name" maxlength="${MAX_NAME}" autocomplete="off" value="${safe(habit?.name ?? '')}"></label>
-      <fieldset><legend>色</legend><div class="color-grid">${Object.entries(COLORS).map(([key, color]) => `
-        <label class="choice color-choice" style="${tint(key)}"><input type="radio" name="color" value="${key}" aria-label="${color.name}" ${(habit?.color ?? 'pink') === key ? 'checked' : ''}><span>${icon('tick')}</span></label>`).join('')}</div></fieldset>
       <label class="field">絵文字 <span class="optional">（おこのみで）</span><input name="icon" maxlength="${MAX_ICON}" autocomplete="off" value="${safe(habit?.icon ?? '')}"></label>
       <div class="emoji-grid">${emoji.map(face => `<button type="button" data-action="pick-emoji" data-emoji="${face}" aria-label="${face}を使う">${face}</button>`).join('')}</div>
       <fieldset><legend>やる曜日</legend><div class="weekday-grid">${DAYS.map((day, index) => `
@@ -473,7 +471,7 @@ export function renderWheel(habit, day, value, config, note = '') {
       ${column.unit ? `<span class="wheel-unit" aria-hidden="true">${column.unit}</span>` : ''}
     </div>`).join('');
   return `${sheetHeader(safe(habit.name), dateLabel(day, true))}
-    <form id="wheel-form" class="form wheel-form" style="${tint(habit.color)}">
+    <form id="wheel-form" class="form wheel-form" style="${tint('pink')}">
       <div class="wheel-face">
         <div class="record-ring" role="progressbar" aria-label="目標への進みぐあい" aria-valuemin="0" aria-valuemax="${habit.target}">
           <svg viewBox="0 0 240 240" aria-hidden="true">

@@ -16,7 +16,7 @@ test('追加画面を開いたあとに6件になると保存を止め、5件な
   for (let index = 1; index <= 6; index += 1) {
     state.habits.push({
       id: `h-${String(index).padStart(32, '0')}`, name: `習慣${index}`, icon: '',
-      kind: 'check', color: 'pink', target: 1, unit: '', days: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01',
+      kind: 'check', color: 'mint', target: 1, unit: '', days: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01',
     });
   }
   const six = encodeBackup(state);
@@ -41,7 +41,7 @@ test('追加画面を開いたあとに6件になると保存を止め、5件な
     setItem: t.mock.fn((key, value) => { stored = value; }),
   };
   const fields = new FormData();
-  for (const [name, value] of Object.entries({ name: '毎日歩く', icon: '', kind: 'check', color: 'pink', days: '0' })) {
+  for (const [name, value] of Object.entries({ name: '毎日歩く', icon: '', kind: 'check', days: '0' })) {
     fields.set(name, value);
   }
   for (const [name, value] of Object.entries({
@@ -100,4 +100,17 @@ test('追加画面を開いたあとに6件になると保存を止め、5件な
   await submit();
   assert.equal(localStorage.setItem.mock.callCount(), 2);
   assert.equal(decodeBackup(stored).habits[5].name, '散歩する');
+
+  await t.test('追加はピンクで保存し、編集では保存済みのミント色を残す', async () => {
+    assert.equal(saved.habits[5].color, 'pink');
+
+    const original = saved.habits[0];
+    await click('edit', { id: original.id });
+    fields.set('name', '読書する');
+    await submit();
+    assert.equal(localStorage.setItem.mock.callCount(), 3);
+    const updated = decodeBackup(stored).habits[0];
+    assert.equal(updated.name, '読書する');
+    assert.equal(updated.color, 'mint');
+  });
 });

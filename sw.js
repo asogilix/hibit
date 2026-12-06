@@ -1,7 +1,7 @@
 const root = new URL('./', self.location.href);
 // 前の名前のままにしている（変えると古いキャッシュが残る）。
 const prefix = `kotsukotsu:${root.pathname}:`;
-const cacheName = `${prefix}11`;
+const cacheName = `${prefix}12`;
 const index = new URL('index.html', root);
 const assets = new Set([
   'index.html', 'css/style.css', 'js/app.js', 'js/habits.js', 'js/views.js',

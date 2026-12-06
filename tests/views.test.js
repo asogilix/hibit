@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { wheelConfig } from '../js/drum-roll.js';
 import { emptyState, makeBook, setRecord } from '../js/habits.js';
-import { icon, plantStage, recordCardText, renderDay, renderSettings, renderToday } from '../js/views.js';
+import { icon, plantStage, recordCardText, renderDay, renderGraph, renderSettings, renderToday, renderWheel, tint } from '../js/views.js';
 
 const today = '2026-12-06';
 const yesterday = '2026-12-05';
@@ -153,6 +154,17 @@ test('今日とカレンダーの日のカードは達成にかかわらずも�
     ]);
   }
   assert.deepEqual(state.habits.map(item => item.color), ['mint', 'blue', 'teal', 'lavender']);
+});
+
+test('保存された色がミントでもグラフ・記録する輪・習慣の管理はピンクを使う', () => {
+  const state = emptyState();
+  const item = habit('回数', { kind: 'count', unit: '回', target: 10 });
+  state.habits.push(item);
+  const pink = tint('pink');
+
+  assert.ok(renderGraph(state, today, today, 'week').includes(`<article class="graph-card panel" style="${pink}">`));
+  assert.ok(renderWheel(item, today, 5, wheelConfig(item, 5)).includes(`<form id="wheel-form" class="form wheel-form" style="${pink}">`));
+  assert.ok(renderSettings(state, true).includes(`<li class="manage-row panel" style="${pink}">`));
 });
 
 for (const [done, stage, label] of [
