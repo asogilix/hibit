@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Hibit",
+  "short_name": "Hibit",
+  "description": "今日の小さな一歩を記録する、習慣のアプリ。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffbfc",
+  "theme_color": "#fffbfc",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

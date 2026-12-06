@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#fffbfc">
+  <meta name="description" content="今日の小さな一歩を記録する、習慣のアプリ。">
+  <title>Hibit</title>
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="brand">
+      <img src="./icons/icon.svg" width="36" height="36" alt="">
+      <span>Hibit</span>
+    </header>
+    <main id="screen" tabindex="-1">
+      <noscript><p>ブラウザの設定で、ページの動作を有効にしてください。</p></noscript>
+    </main>
+  </div>
+  <nav class="tab-bar" aria-label="画面の切りかえ" id="tabs"></nav>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <input id="backup-file" type="file" accept=".json,application/json" hidden>
+  <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
