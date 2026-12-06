@@ -1,7 +1,8 @@
 import {
   AppError, HABIT_LIMIT_MESSAGE, LIMITS, MAX_ICON, MAX_NAME, MAX_UNIT, achieved, addDays, addMonths, bookOn,
   canAddHabit, carriedPagesOn, decodeBackup, emptyState, encodeBackup, logicalDay, makeBook, monthStart, noteOn, pageReading, pagesRead,
-  periodDays, progressOn, removeHabit, removeRecords, setBookTotal, setNote, setRecord, startNewBook, valueLabel, valueOn,
+  periodDays, progressOn, removeHabit, removeRecord, removeRecords, setBookTotal, setNote, setRecord, startNewBook,
+  valueLabel, valueOn,
 } from './habits.js';
 import { dailyQuote } from './daily-quote.js';
 import { wheelConfig, wheelDigits, wheelLabel, wheelValue } from './drum-roll.js';
@@ -294,10 +295,6 @@ function newId() {
   return `h-${Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function currentBook(habit, day) {
-  return bookOn(habit, day) ?? habit.books[0];
-}
-
 function sameBook(first, second) {
   return first && second && first.startDate === second.startDate && first.startPage === second.startPage &&
     first.totalPages === second.totalPages && first.carriedPages === second.carriedPages;
@@ -332,7 +329,7 @@ async function saveHabit(fields) {
         if (data.kind === 'page') habit.books = [makeBook(habit.startDate, totalPages)];
         else delete habit.books;
       } else if (data.kind === 'page' && totalPages !== book.totalPages) {
-        const active = currentBook(habit, day);
+        const active = bookOn(habit, day);
         if (!sameBook(active, book)) throw new AppError('本の設定が変わりました。習慣を開き直してください。');
         setBookTotal(next, habit, active.startDate, totalPages);
       }
@@ -386,7 +383,8 @@ async function record(id, day, kind, change, focusKey, note) {
     const previous = progressOn(next, habit, day);
     const value = change(valueOn(next, habit, day), habit);
     const currentDay = logicalDay(new Date(), next.settings.cutoff);
-    setRecord(next, id, day, value, currentDay);
+    if (value === null) removeRecord(next, id, day, currentDay);
+    else setRecord(next, id, day, value, currentDay);
     if (note !== undefined) setNote(next, id, day, note, currentDay);
     reached = !achieved(habit, previous) && achieved(habit, progressOn(next, habit, day));
   });
@@ -502,11 +500,11 @@ function openWheel(editing, habit, note, opener) {
   const config = wheelConfig(habit, editing.value, editing.book);
   if (editing.value > config.limit) {
     if (editing.type === 'direct') throw new AppError('この数は数字で入力してください。');
-    showSheet({ ...editing, type: 'direct' }, renderDirect(habit, editing.day, editing.value, note), opener);
+    showSheet({ ...editing, type: 'direct' }, renderDirect(habit, editing.day, editing.value, note, editing.canDelete), opener);
     return;
   }
   const next = { ...editing, type: 'wheel' };
-  showSheet(next, renderWheel(habit, next.day, next.value, config, note), opener);
+  showSheet(next, renderWheel(habit, next.day, next.value, config, note, next.canDelete), opener);
   bindWheel(next, habit, config);
 }
 
@@ -519,16 +517,18 @@ function readRecord(fields, { kind, book }) {
 async function saveMeasurement(value, note) {
   const editing = modal;
   const { id, day, kind, initialNote } = editing;
+  const updatedNote = note?.trim() === initialNote ? undefined : note;
   const reached = await record(id, day, kind, (_, habit) => {
     if (kind === 'page' && !sameBook(bookOn(habit, day), editing.book)) {
       throw new AppError('本の設定が変わりました。記録を開き直してください。');
     }
     return value;
-  }, undefined, note.trim() === initialNote ? undefined : note);
+  }, undefined, updatedNote);
   if (modal !== editing) return;
   leaveSheet();
   if (reached) celebrate(id);
-  if (initialNote && !note.trim()) flash('記録しました。メモを消しました。');
+  if (value === null) flash('記録を取り消しました。');
+  else if (initialNote && !note.trim()) flash('記録しました。メモを消しました。');
   else if (!sheet.open) flash('記録しました。');
 }
 
@@ -616,7 +616,7 @@ const actions = {
   },
   edit: button => {
     const habit = findHabit(state, button.dataset.id);
-    const book = habit.kind === 'page' ? currentBook(habit, today) : null;
+    const book = habit.kind === 'page' ? bookOn(habit, today) : null;
     showSheet({ type: 'habit', id: habit.id, kind: habit.kind, book }, renderHabitForm(habit, book), button);
   },
   'new-book': button => {
@@ -664,14 +664,24 @@ const actions = {
     const reading = habit.kind === 'page' ? pageReading(state, habit, day) : null;
     const value = reading?.to ?? valueOn(state, habit, day);
     const initialNote = noteOn(state, habit, day);
-    openWheel({ id, day, kind: habit.kind, ...dayReturn(button),
-      value, from: reading?.from, book: reading?.book, initialNote }, habit, initialNote, button);
+    const returnToDay = dayReturn(button);
+    const canDelete = Boolean(reading && returnToDay.returnDay && Object.hasOwn(state.records[day] ?? {}, id));
+    openWheel({ id, day, kind: habit.kind, ...returnToDay,
+      value, from: reading?.from, book: reading?.book, initialNote, canDelete }, habit, initialNote, button);
+  },
+  'delete-record': async button => {
+    const submit = button.form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    button.disabled = true;
+    try { await saveMeasurement(null); }
+    finally { submit.disabled = false; button.disabled = false; }
   },
   'use-numbers': button => {
     const habit = findHabit(state, modal.id);
     if (habit.kind !== modal.kind) throw new AppError('記録のしかたが変わりました。画面を開き直してください。');
     const note = new FormData(button.form).get('note');
-    showSheet({ ...modal, type: 'direct' }, renderDirect(habit, modal.day, modal.value, note));
+    showSheet({ ...modal, type: 'direct' }, renderDirect(habit, modal.day, modal.value, note, modal.canDelete));
   },
   'use-wheel': button => {
     const habit = findHabit(state, modal.id);

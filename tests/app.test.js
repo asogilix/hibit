@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decodeBackup, emptyState, encodeBackup } from '../js/habits.js';
+import { addDays, decodeBackup, emptyState, encodeBackup, logicalDay } from '../js/habits.js';
 
 function eventTarget(properties = {}) {
   const listeners = new Map();
@@ -113,4 +113,67 @@ test('追加画面を開いたあとに6件になると保存を止め、5件な
     assert.equal(updated.name, '読書する');
     assert.equal(updated.color, 'mint');
   });
+});
+
+test('追加前の記録だけでも記録のしかたを変える前に確認し、確認後に記録だけ消す', async t => {
+  const state = emptyState();
+  const today = logicalDay(new Date(), state.settings.cutoff);
+  const day = addDays(today, -1);
+  const id = 'h-00000000000000000000000000000001';
+  state.habits.push({
+    id, name: '散歩', icon: '', kind: 'check', color: 'pink',
+    target: 1, unit: '', days: [0, 1, 2, 3, 4, 5, 6], startDate: today,
+  });
+  state.records[day] = { [id]: 1 };
+  state.notes[day] = { [id]: 'あとから記録した' };
+  let stored = encodeBackup(state);
+  const title = { focus() {} };
+  const formError = { hidden: true, textContent: '' };
+  const sheet = eventTarget({
+    open: false, childNodes: [], contains: () => false,
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    querySelector: selector => ({ '#sheet-title': title, '.form-error': formError })[selector],
+  });
+  const screen = { focus() {}, querySelectorAll: () => [] };
+  const elements = { '#screen': screen, '#tabs': {}, '#sheet': sheet, '#backup-file': eventTarget(), '#notice': {} };
+  const document = eventTarget({
+    querySelector: selector => elements[selector],
+    createDocumentFragment: () => ({ append() {} }),
+  });
+  const fields = new FormData();
+  for (const [name, value] of Object.entries({ name: '散歩', icon: '', kind: 'time', minutes: '30', days: '0' })) {
+    fields.set(name, value);
+  }
+  const localStorage = { getItem: () => stored, setItem: (key, value) => { stored = value; } };
+  for (const [name, value] of Object.entries({
+    document, localStorage, window: eventTarget(), navigator: {},
+    FormData: function () { return fields; },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else delete globalThis[name];
+    });
+  }
+  t.mock.method(globalThis, 'setInterval', () => {});
+  t.mock.method(globalThis, 'setTimeout', () => {});
+  await import('../js/app.js?backdated-kind-change');
+
+  const click = (action, data = {}) => document.emit('click', { target: { closest: () => ({ dataset: { action, ...data } }) } });
+  const button = { disabled: false };
+  const form = { id: 'habit-form', querySelector: selector => selector === '.form-error' ? formError : button };
+  await click('edit', { id });
+  await sheet.emit('submit', { preventDefault() {}, target: form });
+  assert.match(sheet.innerHTML, /記録のしかたを変えますか？/);
+  assert.deepEqual(decodeBackup(stored), state);
+
+  await click('confirm');
+  const saved = decodeBackup(stored);
+  assert.equal(sheet.open, false);
+  assert.equal(saved.habits[0].kind, 'time');
+  assert.equal(saved.habits[0].startDate, today);
+  assert.deepEqual(saved.records, {});
+  assert.deepEqual(saved.notes, state.notes);
 });

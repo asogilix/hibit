@@ -1,7 +1,7 @@
 import {
   COLORS, DAYS, HABIT_LIMIT_MESSAGE, KINDS, MAX_ICON, MAX_NAME, MAX_NOTE, MAX_UNIT, achieved, calendarProgress, canAddHabit,
-  carriedPagesOn, clockLabel, dateLabel, monthLabel, monthStart, noteLength, noteOn, pageReading, pagesRead, periodDays,
-  progressOn, scheduledOn, summarize, valueLabel, weekday,
+  carriedPagesOn, clockLabel, countingStartDate, dateLabel, monthLabel, monthStart, noteLength, noteOn, pageReading,
+  pagesRead, periodDays, progressOn, scheduledOn, scheduledWeekday, summarize, valueLabel, weekday,
 } from './habits.js';
 import { quoteAriaLabel } from './daily-quote.js';
 import { wheelDigits, wheelLabel } from './drum-roll.js';
@@ -126,7 +126,7 @@ function habitCard(state, habit, day, { dayLabel = '今日', showSchedule = fals
   const attrs = `data-id="${habit.id}" data-day="${day}"`;
   const name = safe(habit.name);
   const color = tint('pink');
-  const offDay = showSchedule && !scheduledOn(habit, day) ? '<span class="off-day">予定なし</span>' : '';
+  const offDay = showSchedule && !scheduledWeekday(habit, day) ? '<span class="off-day">予定なし</span>' : '';
   const note = noteOn(state, habit, day);
   const noteRow = `<div class="card-note">
     ${note ? `<p class="note-preview">${safe(note)}</p>` : ''}
@@ -163,7 +163,7 @@ function habitCard(state, habit, day, { dayLabel = '今日', showSchedule = fals
 }
 
 export function renderToday(state, today, quote) {
-  const planned = state.habits.filter(habit => scheduledOn(habit, today));
+  const planned = state.habits.filter(habit => scheduledOn(habit, today, countingStartDate(state, habit)));
   const done = planned.filter(habit => achieved(habit, progressOn(state, habit, today))).length;
   const count = planned.length;
   const stage = plantStage(done);
@@ -221,13 +221,13 @@ function calendarProgressLabel({ ratio, planned, completed }, selected) {
   return rounded % 10 === 0 ? `目標の${rounded / 10}割` : `目標の${rounded}パーセント`;
 }
 
-function calendarDay(state, day, today, selected) {
+function calendarDay(state, day, today, selected, startDates) {
   const future = day > today;
   const isToday = day === today;
   let status = 'これから';
   let style = '';
   if (!future) {
-    const progress = calendarProgress(state, day, selected);
+    const progress = calendarProgress(state, day, selected, startDates);
     status = calendarProgressLabel(progress, selected);
     const { background, color } = calendarDayColors(progress.ratio);
     style = ` style="--day-fill:${background};--day-text:${color}"`;
@@ -241,6 +241,8 @@ function calendarDay(state, day, today, selected) {
 
 export function renderCalendar(state, today, month, filter) {
   const selected = state.habits.find(habit => habit.id === filter);
+  const startDates = new Map((selected ? [selected] : state.habits).map(habit =>
+    [habit.id, countingStartDate(state, habit)]));
   const days = periodDays(month, 'month');
   return `${heading('カレンダー')}
     <div class="calendar-tools">
@@ -254,7 +256,7 @@ export function renderCalendar(state, today, month, filter) {
       <div class="calendar-grid">
         ${DAYS.map(day => `<span class="week-day">${day}</span>`).join('')}
         ${'<span aria-hidden="true"></span>'.repeat(weekday(days[0]))}
-        ${days.map(day => calendarDay(state, day, today, selected)).join('')}
+        ${days.map(day => calendarDay(state, day, today, selected, startDates)).join('')}
       </div>
     </section>
     <div class="legend" role="group" aria-label="達成割合の色">
@@ -419,7 +421,7 @@ export function renderNewBook(day, pages) {
 }
 
 export function renderDay(state, day, today) {
-  const habits = state.habits.filter(habit => habit.startDate <= day);
+  const habits = day > today ? [] : state.habits;
   const options = { dayLabel: day === today ? '今日' : 'この日', showSchedule: true };
   return `${sheetHeader(dateLabel(day, true))}
     ${habits.length ? `<div class="habit-list day-list">${habits.map(habit => habitCard(state, habit, day, options)).join('')}</div>` : '<p class="sheet-message">この日に記録できる習慣はありません。</p>'}
@@ -448,7 +450,11 @@ export function renderNote(habit, day, note) {
     </form>`;
 }
 
-export function renderDirect(habit, day, value, note = '') {
+function deleteRecordButton(canDelete) {
+  return canDelete ? '<button type="button" class="button text-danger full" data-action="delete-record">記録を取り消す</button>' : '';
+}
+
+export function renderDirect(habit, day, value, note = '', canDelete = false) {
   return `${sheetHeader(safe(habit.name), dateLabel(day, true))}
     <form id="record-form" class="form" novalidate>
       ${habit.kind === 'time' ? timeInputs(value) : numberInput('value', value, habit.kind === 'page' ? 'ページ番号' : safe(habit.unit), habit.kind === 'page' ? 4 : 6)}
@@ -456,10 +462,11 @@ export function renderDirect(habit, day, value, note = '') {
       ${noteField(note)}
       ${fieldError()}<button class="button primary full" type="submit">きろくする</button>
       <button class="mode-button" type="button" data-action="use-wheel">ドラムロールで入れる</button>
+      ${deleteRecordButton(canDelete)}
     </form>`;
 }
 
-export function renderWheel(habit, day, value, config, note = '') {
+export function renderWheel(habit, day, value, config, note = '', canDelete = false) {
   const digits = wheelDigits(value, config);
   const columns = config.columns.map((column, index) => `
     <div class="wheel-part">
@@ -491,6 +498,7 @@ export function renderWheel(habit, day, value, config, note = '') {
       ${noteField(note)}
       ${fieldError()}<button class="button primary full" type="submit">きろくする</button>
       <button class="mode-button" type="button" data-action="use-numbers">数字で入れる</button>
+      ${deleteRecordButton(canDelete)}
     </form>`;
 }
 

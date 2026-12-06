@@ -110,7 +110,7 @@ export function makeBook(startDate, totalPages, carriedPages = 0) {
 }
 
 export function bookOn(habit, day) {
-  return habit.books.findLast(book => book.startDate <= day);
+  return habit.books.findLast(book => book.startDate <= day) ?? habit.books[0];
 }
 
 export function carriedPagesOn(book, day) {
@@ -119,10 +119,11 @@ export function carriedPagesOn(book, day) {
 
 export function pageReading(state, habit, day) {
   const book = bookOn(habit, day);
+  const firstBook = book === habit.books[0];
   let previousDay = '';
   let from = book.startPage;
   for (const [date, records] of Object.entries(state.records)) {
-    if (date >= book.startDate && date < day && date > previousDay && Object.hasOwn(records, habit.id)) {
+    if (date < day && date > previousDay && (firstBook || date >= book.startDate) && Object.hasOwn(records, habit.id)) {
       previousDay = date;
       from = records[habit.id];
     }
@@ -155,7 +156,7 @@ function clearDailyEntry(entries, id, day) {
   if (!Object.keys(items).length) delete entries[day];
 }
 
-function validateBookTotal(state, habit, book, nextDate, firstRecordDate = book.startDate) {
+function validateBookTotal(state, habit, book, nextDate, firstRecordDate) {
   if (book.totalPages === null) return;
   if (!boundedInt(book.totalPages, Math.max(1, book.startPage), LIMITS.page)) {
     throw new AppError('本の全ページ数を確認してください。');
@@ -168,14 +169,21 @@ function validateBookTotal(state, habit, book, nextDate, firstRecordDate = book.
 
 export function setBookTotal(state, habit, day, totalPages) {
   const book = bookOn(habit, day);
-  const nextBook = habit.books[habit.books.indexOf(book) + 1];
-  validateBookTotal(state, habit, { ...book, totalPages }, nextBook?.startDate);
+  const index = habit.books.indexOf(book);
+  const nextBook = habit.books[index + 1];
+  const firstRecordDate = index === 0 ? '' : book.startDate;
+  validateBookTotal(state, habit, { ...book, totalPages }, nextBook?.startDate, firstRecordDate);
   book.totalPages = totalPages;
 }
 
 export function startNewBook(state, habit, day, totalPages) {
   if (habit.kind !== 'page' || !validDateKey(day) || day < habit.startDate) {
     throw new AppError('この日からは本を替えられません。');
+  }
+  // 最初の本は登録前の記録にも使うので、その記録がある間は登録日に上書きできない。
+  if (day === habit.startDate && Object.entries(state.records).some(([date, records]) =>
+    date < day && Object.hasOwn(records, habit.id))) {
+    throw new AppError('追加した日より前にも読書の記録があるため、新しい本にするのは翌日からです。');
   }
   const book = makeBook(day, totalPages, progressOn(state, habit, day));
   const nextBook = habit.books.find(item => item.startDate > day);
@@ -186,16 +194,32 @@ export function startNewBook(state, habit, day, totalPages) {
   clearDailyEntry(state.records, habit.id, day);
 }
 
-export function scheduledOn(habit, day) {
-  return day >= habit.startDate && habit.days.includes(weekday(day));
+export function countingStartDate(state, habit) {
+  let startDate = habit.startDate;
+  for (const entries of [state.records, state.notes]) {
+    for (const [day, items] of Object.entries(entries)) {
+      if (day < startDate && Object.hasOwn(items, habit.id)) startDate = day;
+    }
+  }
+  return startDate;
+}
+
+export function scheduledWeekday(habit, day) {
+  return habit.days.includes(weekday(day));
+}
+
+export function scheduledOn(habit, day, startDate = habit.startDate) {
+  return day >= startDate && scheduledWeekday(habit, day);
 }
 
 export function achieved(habit, value) {
   return value >= habit.target;
 }
 
-export function calendarProgress(state, day, selected) {
+export function calendarProgress(state, day, selected, startDates) {
   if (selected) {
+    const startDate = startDates?.get(selected.id) ?? countingStartDate(state, selected);
+    if (day < startDate) return { ratio: 0 };
     const value = progressOn(state, selected, day);
     const ratio = selected.kind === 'check' ? Number(achieved(selected, value)) : Math.min(value / selected.target, 1);
     return { ratio };
@@ -204,7 +228,8 @@ export function calendarProgress(state, day, selected) {
   let planned = 0;
   let completed = 0;
   for (const habit of state.habits) {
-    if (scheduledOn(habit, day)) planned++;
+    const startDate = startDates?.get(habit.id) ?? countingStartDate(state, habit);
+    if (scheduledOn(habit, day, startDate)) planned++;
     if (achieved(habit, progressOn(state, habit, day))) completed++;
   }
   return { planned, completed, ratio: Math.min(completed / (planned || 1), 1) };
@@ -212,7 +237,7 @@ export function calendarProgress(state, day, selected) {
 
 function habitForDay(state, id, day, today, message) {
   const habit = state.habits.find(item => item.id === id);
-  if (!habit || !validDateKey(day) || day > today || day < habit.startDate) {
+  if (!habit || !validDateKey(day) || day > today) {
     throw new AppError(message);
   }
   return habit;
@@ -226,6 +251,11 @@ export function setRecord(state, id, day, value, today) {
   if (value > 0 || habit.kind === 'page') {
     (state.records[day] ??= {})[id] = value;
   } else clearDailyEntry(state.records, id, day);
+}
+
+export function removeRecord(state, id, day, today) {
+  habitForDay(state, id, day, today, 'この日は記録を取り消せません。');
+  clearDailyEntry(state.records, id, day);
 }
 
 export function removeRecords(state, id) {
@@ -257,12 +287,13 @@ export function removeHabit(state, id) {
 }
 
 export function summarize(state, habit, days, today) {
+  const startDate = countingStartDate(state, habit);
   let planned = 0;
   let completed = 0;
   let total = 0;
   const series = days.map(day => {
-    const available = day >= habit.startDate && day <= today;
-    const scheduled = available && scheduledOn(habit, day);
+    const available = day >= startDate && day <= today;
+    const scheduled = available && scheduledWeekday(habit, day);
     const value = available ? progressOn(state, habit, day) : 0;
     const done = available && achieved(habit, value);
     if (scheduled) {
@@ -345,8 +376,7 @@ function decodeState(data) {
     if (!validDateKey(day) || !object(stored)) invalidBackup();
     for (const [id, value] of Object.entries(stored)) {
       const habit = byId.get(id);
-      if (!habit || day < habit.startDate ||
-          !boundedInt(value, habit.kind === 'page' ? 0 : 1, recordLimit(habit, day))) invalidBackup();
+      if (!habit || !boundedInt(value, habit.kind === 'page' ? 0 : 1, recordLimit(habit, day))) invalidBackup();
       (records[day] ??= {})[id] = value;
     }
   }
@@ -357,7 +387,7 @@ function decodeState(data) {
       if (!validDateKey(day) || !object(stored)) invalidBackup();
       for (const [id, value] of Object.entries(stored)) {
         const habit = byId.get(id);
-        if (!habit || day < habit.startDate || typeof value !== 'string' || [...value].length > MAX_NOTE) invalidBackup();
+        if (!habit || typeof value !== 'string' || [...value].length > MAX_NOTE) invalidBackup();
         const note = value.trim();
         if (note) (notes[day] ??= {})[id] = note;
       }

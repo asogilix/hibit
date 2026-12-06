@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wheelConfig } from '../js/drum-roll.js';
-import { emptyState, makeBook, setRecord } from '../js/habits.js';
+import { emptyState, makeBook, setRecord, summarize } from '../js/habits.js';
 import { icon, plantStage, recordCardText, renderDay, renderGraph, renderSettings, renderToday, renderWheel, tint } from '../js/views.js';
 
 const today = '2026-12-06';
@@ -256,4 +256,45 @@ test('習慣の管理は6件以上で追加を無効にし、編集ボタンは�
       assert.doesNotMatch(html, /習慣は6つまでです。/);
     }
   }
+});
+
+test('追加前の日にも全習慣のカードが出て、予定なしは曜日だけで決まる', () => {
+  const state = emptyState();
+  const day = '2026-12-04';
+  state.habits.push(
+    habit('check', { name: '散歩', startDate: today, days: [5] }),
+    habit('time', { name: '勉強', startDate: today, days: [0], kind: 'time', target: 30 }),
+    habit('count', { name: '練習', startDate: today, days: [5], kind: 'count', unit: '回', target: 10 }),
+    habit('page', { ...book, startDate: today, days: [5], books: [makeBook(today, 300)] }),
+  );
+  const html = renderDay(state, day, today);
+  const cards = [...html.matchAll(/<article class="habit-card[^>]*>([\s\S]*?)<\/article>/g)];
+  assert.equal(cards.length, state.habits.length);
+  for (const [index, { id, name, days }] of state.habits.entries()) {
+    const card = cards[index][1];
+    assert.ok(card.includes(name));
+    assert.ok(card.includes(`data-action="note" data-id="${id}" data-day="${day}"`));
+    assert.equal(card.includes('予定なし'), !days.includes(5));
+  }
+  assert.doesNotMatch(renderDay(state, '2026-12-07', today), /data-action="(?:toggle|measure|note)"/);
+});
+
+test('グラフは追加前の達成と翌日の未達成を数え、未記録の習慣は登録日から数える', () => {
+  const state = emptyState();
+  const recorded = habit('recorded', { name: '散歩', startDate: today });
+  const untouched = habit('untouched', { name: '勉強', startDate: today });
+  const day = '2026-12-04';
+  state.habits.push(recorded, untouched);
+  setRecord(state, recorded.id, day, 1, today);
+
+  const days = ['2026-12-03', day, yesterday];
+  const stats = summarize(state, recorded, days, today);
+  assert.deepEqual(stats.series.map(({ scheduled, done }) => [scheduled, done]), [
+    [false, false], [true, true], [true, false],
+  ]);
+  assert.equal(stats.rate, 50);
+  assert.equal(summarize(state, untouched, days, today).rate, null);
+  const html = renderGraph(state, today, day, 'week');
+  assert.match(html, /散歩<\/h2>[\s\S]*?<dd>50％<\/dd>\s*<span>1／2日<\/span>/);
+  assert.match(html, /勉強<\/h2>[\s\S]*?<dd>—<\/dd>\s*<span>予定なし<\/span>/);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calendarProgress, emptyState, makeBook, setRecord } from '../js/habits.js';
+import { calendarProgress, emptyState, makeBook, setNote, setRecord } from '../js/habits.js';
 import { calendarDayColors, renderCalendar } from '../js/views.js';
 
 const month = '2026-12-01';
@@ -163,4 +163,26 @@ test('凡例は白から達成のピンクまで、日付と同じ配色を使�
   assert.match(legend[1], /<span>0<\/span>[\s\S]*<span>ぜんぶ<\/span>/);
   const colors = [...legend[1].matchAll(/--day-fill:(#[0-9a-f]{6})/g)].map(match => match[1]);
   assert.deepEqual(colors, sampleRatios.map(ratio => calendarDayColors(ratio).background));
+});
+
+test('カレンダーは記録やメモがある習慣だけ、追加前の予定を数え始める', () => {
+  const state = emptyState();
+  const recorded = habit('散歩', { startDate: today });
+  const noted = habit('勉強', { startDate: today });
+  const untouched = habit('読書', { startDate: today });
+  state.habits.push(recorded, noted, untouched);
+
+  const day = '2026-12-04';
+  setRecord(state, recorded.id, day, 1, today);
+  setNote(state, noted.id, day, 'この日はメモだけ', today);
+  assert.deepEqual(calendarProgress(state, day), { planned: 2, completed: 1, ratio: 0.5 });
+  assert.deepEqual(calendarProgress(state, yesterday), { planned: 2, completed: 0, ratio: 0 });
+  const html = renderCalendar(state, today, month, '');
+  assert.match(dayButton(html, day), /2件中1件できた/);
+  assert.match(dayButton(html, yesterday), /2件中0件できた/);
+  assert.match(dayButton(html, '2026-12-03'), /予定なし、0件できた/);
+  assert.match(dayButton(renderCalendar(state, today, month, recorded.id), day), /できた/);
+  setRecord(state, recorded.id, day, 0, today);
+  setNote(state, noted.id, day, '', today);
+  assert.match(dayButton(renderCalendar(state, today, month, ''), yesterday), /予定なし、0件できた/);
 });

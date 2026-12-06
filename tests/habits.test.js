@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  VERSION, achieved, addDays, addMonths, decodeBackup, emptyState, encodeBackup, logicalDay,
-  makeBook, noteOn, pageReading, periodDays, progressOn, removeHabit, removeRecords, scheduledOn,
+  VERSION, achieved, addDays, addMonths, countingStartDate, decodeBackup, emptyState, encodeBackup, logicalDay,
+  makeBook, noteOn, pageReading, periodDays, progressOn, removeHabit, removeRecord, removeRecords, scheduledOn,
   setBookTotal, setNote, setRecord, startNewBook, summarize, validDateKey, valueLabel, valueOn,
 } from '../js/habits.js';
 import { renderCalendar, renderDay, renderDirect, renderGraph, renderHabitForm, renderNewBook, renderNote, renderToday } from '../js/views.js';
@@ -91,7 +91,7 @@ test('月の達成率に予定外の記録を入れず、回数の合計には�
   assert.equal(summarize(state, item, periodDays('2026-11-01', 'month'), today).rate, null);
 });
 
-test('記録は0で消せ、登録前や未来、上限をこえた記録は拒まれる', () => {
+test('チェックは0で消せ、未来や上限をこえた記録は拒まれる', () => {
   const state = emptyState();
   const item = habit('check');
   state.habits.push(item);
@@ -101,7 +101,6 @@ test('記録は0で消せ、登録前や未来、上限をこえた記録は拒�
   setRecord(state, item.id, today, 0, today);
   assert.deepEqual(state.records, {});
   assert.throws(() => setRecord(state, item.id, '2026-12-06', 1, today), /記録できません/);
-  assert.throws(() => setRecord(state, item.id, '2026-11-30', 1, today), /記録できません/);
   assert.throws(() => setRecord(state, item.id, today, 2, today), /範囲/);
 });
 
@@ -333,7 +332,6 @@ test('メモは記録がない日も保存でき、前後の空白を取り、�
   assert.equal(achieved(item, progressOn(state, item, day)), false);
   assert.match(renderCalendar(state, today, '2026-12-01', item.id), /data-day="2026-12-02" aria-label="12月2日（水）、まだ"/);
   assert.throws(() => setNote(state, item.id, '2026-12-06', '未来', today), /メモを書けません/);
-  assert.throws(() => setNote(state, item.id, '2026-11-30', '登録前', today), /メモを書けません/);
   assert.throws(() => setNote(state, 'h-unknown', today, '不明', today), /メモを書けません/);
   setNote(state, item.id, day, '　\n ', today);
   assert.deepEqual(state.notes, {});
@@ -382,7 +380,7 @@ test('バックアップの不正なメモと引き継いだページ数を拒�
   state.habits.push(item);
   for (const notes of [
     null, [], { [day]: [] }, { [day]: { [item.id]: 3 } }, { [day]: { [item.id]: 'あ'.repeat(201) } },
-    { [day]: { 'h-unknown': 'あ' } }, { '2026-12-1': { [item.id]: 'あ' } }, { '2026-11-30': { [item.id]: 'あ' } },
+    { [day]: { 'h-unknown': 'あ' } }, { '2026-12-1': { [item.id]: 'あ' } },
   ]) assert.throws(() => decodeBackup(encodeBackup({ ...state, notes })), /読みこめません/);
   for (const value of [-1, 0.5, null, '15', Number.MAX_SAFE_INTEGER + 1]) {
     item.books[0].carriedPages = value;
@@ -412,4 +410,95 @@ test('習慣の追加・編集画面に色の欄がない', () => {
   for (const html of [renderHabitForm(), renderHabitForm(habit('check'))]) {
     assert.doesNotMatch(html, /name="color"|<legend>色<\/legend>/);
   }
+});
+
+test('追加前の日にも4種類の記録とメモを保存し、別々に取り消せる', () => {
+  const state = emptyState();
+  const today = '2026-12-06';
+  const day = '2026-12-04';
+  for (const [kind, value] of [['check', 1], ['time', 25], ['count', 12], ['page', 50]]) {
+    const item = habit(kind, { startDate: today });
+    state.habits.push(item);
+    setRecord(state, item.id, day, value, today);
+    setNote(state, item.id, day, 'あとから記録', today);
+    assert.equal(valueOn(state, item, day), value);
+    assert.equal(noteOn(state, item, day), 'あとから記録');
+
+    if (kind === 'page') removeRecord(state, item.id, day, today);
+    else setRecord(state, item.id, day, 0, today);
+    assert.deepEqual(state.records, {});
+    assert.equal(noteOn(state, item, day), 'あとから記録');
+    setNote(state, item.id, day, '', today);
+    assert.deepEqual(state.notes, {});
+    assert.throws(() => setRecord(state, item.id, '2026-12-07', value, today), /記録できません/);
+  }
+});
+
+test('数えはじめは習慣ごとの最古の記録かメモまでさかのぼり、消すと戻る', () => {
+  const state = emptyState();
+  const today = '2026-12-06';
+  const day = '2026-12-04';
+  const memoDay = '2026-12-03';
+  const item = habit('page', { startDate: today });
+  const other = habit('check', { startDate: today });
+  state.habits.push(item, other);
+
+  assert.equal(countingStartDate(state, item), today);
+  setNote(state, other.id, memoDay, '別の習慣', today);
+  setRecord(state, item.id, day, 0, today);
+  assert.equal(countingStartDate(state, item), day);
+  removeRecord(state, item.id, day, today);
+  assert.equal(countingStartDate(state, item), today);
+
+  setRecord(state, item.id, day, 50, today);
+  setNote(state, item.id, memoDay, 'メモだけ', today);
+  assert.equal(countingStartDate(state, item), memoDay);
+  setNote(state, item.id, memoDay, '', today);
+  assert.equal(countingStartDate(state, item), day);
+  removeRecord(state, item.id, day, today);
+  assert.equal(countingStartDate(state, item), today);
+  assert.equal(item.startDate, today);
+});
+
+test('最初の本は追加前から差を数え、全ページ数の検査にも追加前の記録を含める', () => {
+  const state = emptyState();
+  const today = '2026-12-06';
+  const day = '2026-12-04';
+  const item = habit('page', { startDate: today });
+  state.habits.push(item);
+  setRecord(state, item.id, today, 120, today);
+  setRecord(state, item.id, day, 50, today);
+  assert.equal(pageReading(state, item, day).book, item.books[0]);
+  assert.equal(progressOn(state, item, today), 70);
+  assert.match(renderDay(state, today, today), /p\.50 → p\.120 まで読んだ/);
+  assert.throws(() => startNewBook(state, item, today, 40), /翌日から/);
+
+  const nextDay = addDays(today, 1);
+  startNewBook(state, item, nextDay, 40);
+  const earlier = addDays(day, -1);
+  setRecord(state, item.id, earlier, 150, nextDay);
+  assert.throws(() => setBookTotal(state, item, day, 149), /記録したページ番号以上/);
+  assert.throws(() => setRecord(state, item.id, day, 301, nextDay), /範囲/);
+  setRecord(state, item.id, nextDay, 20, nextDay);
+  setBookTotal(state, item, nextDay, 30);
+  assert.equal(progressOn(state, item, nextDay), 20);
+  removeRecord(state, item.id, earlier, nextDay);
+  removeRecord(state, item.id, day, nextDay);
+  assert.equal(progressOn(state, item, today), 120);
+});
+
+test('追加前の日の記録とメモを読みこみ、最初の本の日付と全ページ数を検査する', () => {
+  const state = emptyState();
+  const today = '2026-12-06';
+  const day = '2026-12-04';
+  const item = habit('page', { startDate: today });
+  state.habits.push(item);
+  state.records[day] = { [item.id]: 50 };
+  state.notes[day] = { [item.id]: '読んだページ' };
+  assert.deepEqual(decodeBackup(encodeBackup(state)), state);
+  item.books[0].totalPages = 49;
+  assert.throws(() => decodeBackup(encodeBackup(state)), /読みこめません/);
+  item.books[0].totalPages = 300;
+  item.books[0].startDate = day;
+  assert.throws(() => decodeBackup(encodeBackup(state)), /読みこめません/);
 });
