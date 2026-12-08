@@ -1,15 +1,54 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <rect id="background" width="512" height="512" rx="116" fill="#ffe4ed"/>
-  <circle cx="256" cy="256" r="165" fill="#fff8fb"/>
-  <path d="M255 266 C251 243 253 217 264 194" fill="none" stroke="#98536d" stroke-width="12" stroke-linecap="round"/>
-  <path d="M255 217 C211 223 176 194 167 155 C208 148 246 174 255 217 Z" fill="#db86a2"/>
-  <path d="M263 216 C267 164 299 140 346 139 C341 184 306 217 263 216 Z" fill="#bf6084"/>
-  <path d="M166 298 C166 263 206 236 256 236 C307 236 346 265 346 298 C346 336 310 364 256 364 C203 364 166 339 166 298 Z" fill="#ffeddd"/>
-  <circle cx="226" cy="292" r="6" fill="#653c4b"/>
-  <circle cx="286" cy="292" r="6" fill="#653c4b"/>
-  <circle cx="204" cy="310" r="8" fill="#eba7b0"/>
-  <circle cx="308" cy="310" r="8" fill="#eba7b0"/>
-  <path d="M245 308 Q256 320 267 308" fill="none" stroke="#653c4b" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="143" cy="218" r="7" fill="#e3a2b7"/>
-  <circle cx="366" cy="234" r="5" fill="#e3a2b7"/>
+
+  <defs>
+    <clipPath id="above-milk">
+      <path d="M100 90H232V201H100Z"/>
+    </clipPath>
+    <clipPath id="straw-interior">
+      <rect x="-20" y="0" width="40" height="244"/>
+    </clipPath>
+    <clipPath id="straw-at-milk">
+      <path d="M0 -32H512V202Q380 212 330 210Q305 209 286 202H0Z"/>
+    </clipPath>
+  </defs>
+
+  <g id="artwork" transform="translate(256 297.5) scale(.9) translate(-256 -256)">
+    <g id="glass">
+      <path d="M139 207H383L359 382A98 39.4 0 0 1 163 382Z" fill="#fff4f8"/>
+      <path d="M153 310C186 290 225 294 255 310S327 327 370 302L359 382A98 39.4 0 0 1 163 382Z" fill="#c5527a"/>
+      <path d="M139 207H383L359 382A98 39.4 0 0 1 163 382Z" fill="none" stroke="#963654" stroke-width="16" stroke-linejoin="round"/>
+      <ellipse cx="261" cy="207" rx="122" ry="49" fill="#fff4f8" stroke="#963654" stroke-width="16"/>
+    </g>
+
+    <g id="straw" clip-path="url(#straw-at-milk)">
+      <g transform="translate(362 39.5) rotate(10)">
+        <rect x="-26.5" y="0" width="53" height="244" fill="#fff4f8"/>
+        <path d="M-24 12L24 34V61L-24 39Z
+                 M-24 66L24 88V115L-24 93Z
+                 M-24 120L24 142V169L-24 147Z
+                 M-24 174L24 196V223L-24 201Z"
+              fill="#f08fb0" clip-path="url(#straw-interior)"/>
+        <path d="M-26.5 0V244M26.5 0V244" fill="none" stroke="#963654" stroke-width="13"/>
+        <ellipse id="straw-tip" cx="0" cy="0" rx="33" ry="17.5" fill="#963654"/>
+        <ellipse cx="0" cy="0" rx="24" ry="12" fill="#fff4f8"/>
+        <ellipse cx="0" cy="0" rx="16.5" ry="6.5" fill="#963654"/>
+      </g>
+    </g>
+
+    <g id="strawberry" transform="translate(258 204) scale(1.14) translate(-166 -187)" clip-path="url(#above-milk)">
+      <path d="M166 143C146 130 121 135 113 154C103 178 128 207 153 228Q166 239 180 228C205 207 230 178 219 154C211 135 187 130 166 143Z" fill="#ba3556"/>
+      <path d="M163 136Q149 117 128 121Q134 141 154 148L144 160Q158 162 170 151Q186 162 201 152L188 144Q205 139 212 123Q191 120 176 135L178 118Q179 110 171 109Q163 108 163 117Z" fill="#397b59"/>
+      <g fill="#fff4f8">
+        <circle cx="145" cy="177" r="8"/>
+        <circle cx="187" cy="177" r="8"/>
+        <circle cx="166" cy="204" r="8"/>
+      </g>
+    </g>
+
+    <g id="splash" fill="#fff4f8" stroke="#963654" stroke-width="12" stroke-linejoin="round">
+      <path d="M183 219C170 208 167 193 162 174C160 166 163 160 169 160C177 159 179 165 181 172C189 193 204 204 226 210C244 215 263 214 275 208C285 202 287 191 295 189C304 187 309 195 305 203C320 197 330 184 335 169C338 161 342 157 348 160C357 164 353 174 350 185C342 215 323 229 287 234C246 239 205 234 183 219Z"/>
+      <path d="M204 131C197 134 188 128 184 118C180 109 182 101 187 102C200 105 211 125 204 131Z" transform="translate(0 19.5)"/>
+    </g>
+  </g>
 </svg>
